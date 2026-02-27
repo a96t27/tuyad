@@ -1,0 +1,18 @@
+Index: libtuya-sdk-1.0.0/Makefile
+===================================================================
+--- /dev/null
++++ libtuya-sdk-1.0.0/Makefile
+@@ -0,0 +1,13 @@
++BUILDDIR = ./build/
++
++.PHONY: all build clean
++
++all: build
++
++build:
++	mkdir -p $(BUILDDIR)
++	cmake -B $(BUILDDIR) -S ./
++	$(MAKE) -C $(BUILDDIR)
++
++clean:
++	$(RM) -rf $(BUILDDIR)
