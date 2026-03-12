@@ -2,7 +2,7 @@ BUILDDIR = ../build/tuyad
 BINDIR = ../bin
 CFLAGS += -Wall -Wextra -pedantic 
 CPPFLAGS +=  -I../include
-LDFLAGS += -llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -largp
+LDFLAGS += -llink_core -lmiddleware_implementation -lplatform_port -lutils_modules -largp -lblobmsg_json -lubox -lubus
 BIN = $(BINDIR)/tuyad
 SRCS = $(wildcard *.c)
 OBJS = $(SRCS:%.c=../build/tuyad/%.o)

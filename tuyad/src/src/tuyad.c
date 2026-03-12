@@ -15,18 +15,21 @@
 #include <syslog.h>
 #include <string.h>
 #include <ctype.h>
-#include <telemetry.h>
-#include <netint.h>
 #include <tuya_methods.h>
+#include <libubox/blobmsg_json.h>
+#include <libubus.h>
+#include <telemetry.h>
+#include <netints.h>
 
 
 #define ARG_SIZE 50
+#define TELEMETRY_SEND_RATE 12
 
 static int running = 1;
 
 void sig_handler(int sigint);
 static error_t parse_opt(int key, char *arg, struct argp_state *state);
-void main_loop(tuya_mqtt_context_t *client);
+void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx);
 int is_empty(int size, char *str);
 
 struct arguments {
@@ -71,11 +74,11 @@ int main(int argc, char **argv)
                 .deviceSecret = "",
                 .productId = "",
         };
-        arguments.daemon = 0;
         argp_parse(&argp, argc, argv, 0, 0, &arguments);
 
         if (strncmp(arguments.deviceId, "", ARG_SIZE) == 0 || strncmp(arguments.deviceSecret, "", ARG_SIZE == 0)) {
-                syslog(LOG_CRIT, "Failed to start, device ID and secret are not specified");
+                syslog(LOG_CRIT, "Failed to start, device ID and/or secret are not specified");
+                argp_usage(NULL);
                 goto err_no_init;
         }
 
@@ -87,6 +90,14 @@ int main(int argc, char **argv)
         }
 
         syslog(LOG_INFO, "Starting tuyad with pid: %d", getpid());
+
+        struct ubus_context *ubus_ctx;
+        ubus_ctx = ubus_connect(NULL);
+        if (ubus_ctx == NULL) {
+                syslog(LOG_CRIT, "Failed to connect to ubus");
+                goto err_no_ubus;
+
+        }
 
         tuya_mqtt_context_t client_instance;
         int ret = 0;
@@ -102,7 +113,7 @@ int main(int argc, char **argv)
         }
         syslog(LOG_INFO, "Connected with tuya cloud");
 
-        main_loop(&client_instance);
+        main_loop(&client_instance, ubus_ctx);
 
         tuya_mqtt_disconnect(&client_instance);
         syslog(LOG_DEBUG, "Tuyad disconnected");
@@ -110,6 +121,9 @@ err_no_con:
         tuya_mqtt_deinit(&client_instance);
         syslog(LOG_DEBUG, "Tuyad deinitiated");
 err_no_init:
+        ubus_free(ubus_ctx);
+        syslog(LOG_DEBUG, "Freed ubus context");
+err_no_ubus:
         syslog(LOG_INFO, "Tuyad process finished");
         closelog();
         return ret;
@@ -125,17 +139,19 @@ int is_empty(int size, char *str)
         return 1;
 }
 
-void main_loop(tuya_mqtt_context_t *client)
+void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx)
 {
         long last_sent = 0;
         time_t cur_time;
+
         while (running) {
                 time(&cur_time);
                 tuya_mqtt_loop(client);
                 if (cur_time - last_sent > TELEMETRY_SEND_RATE) {
-                        syslog(LOG_INFO, "Sending telemetry from tuyad");
-                        send_telemetry(client);
-                        send_netints(client);
+                        syslog(LOG_INFO, "Trying to send telemetry from tuyad");
+                        send_telemetry(ubus_ctx, client);
+                        send_netints(ubus_ctx, client);
+
                         last_sent = cur_time;
                 }
         }
@@ -184,6 +200,6 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state)
 
 void sig_handler(int sigint)
 {
-        (void)sigint;
+        syslog(LOG_DEBUG, "Catched signal %d", sigint);
         running = 0;
 }

@@ -9,7 +9,7 @@ include $(INCLUDE_DIR)/package.mk
 define Package/tuyad
 	CATEGORY:=Tuya
 	TITLE:=tuyad
-	DEPENDS := +libtuya
+	DEPENDS := +libtuya +libubus +libubox +libblobmsg-json
 endef
 
 define Package/tuyad/description

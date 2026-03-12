@@ -16,21 +16,17 @@
 #include <string.h>
 
 #include <tuya_cacert.h>
-#include <netint.h>
-#include <telemetry.h>
 
 void on_connected(tuya_mqtt_context_t *context, void *user_data)
 {
         (void)user_data;
         (void)context;
-        // TY_LOGI("on connected");
 }
 
 void on_disconnect(tuya_mqtt_context_t *context, void *user_data)
 {
         (void)user_data;
         (void)context;
-        // TY_LOGI("on disconnect");
 }
 
 int on_save_msg(cJSON *input_params)
