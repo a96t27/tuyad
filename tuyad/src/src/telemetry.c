@@ -2,6 +2,7 @@
 #include <libubus.h>
 #include <syslog.h>
 #include <telemetry.h>
+#include <cJSON.h>
 
 
 
@@ -18,7 +19,8 @@ static const struct blobmsg_policy system_status_policy[__MAX_SYSTEM_STATUS] = {
 
 static void system_status_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 {
-        struct Telemetry *telemetry = (struct Telemetry *)req->priv;
+        syslog(LOG_DEBUG, "Inside system_status_cb");
+        struct cJSON *telemetry = (struct cJSON *)req->priv;
         int loads[__LOAD_MAX] = { 0 };
         struct blob_attr *system_status[__MAX_SYSTEM_STATUS];
         struct blob_attr *memory[__MAX_MEMORY];
@@ -33,7 +35,9 @@ static void system_status_cb(struct ubus_request *req, int type, struct blob_att
                 syslog(LOG_ERR, "No uptime data received");
                 return;
         }
-        telemetry->uptime = blobmsg_get_u32(system_status[UPTIME_DATA]);
+        char buffer[32];
+        snprintf(buffer, sizeof(buffer), "%d", blobmsg_get_u32(system_status[UPTIME_DATA]));
+        cJSON_AddStringToObject(telemetry, "uptime", buffer);
         long number_of_processors = sysconf(_SC_NPROCESSORS_ONLN);
         if (number_of_processors < 1) {
                 syslog(LOG_ERR, "Failed to get number of processors");
@@ -53,42 +57,41 @@ static void system_status_cb(struct ubus_request *req, int type, struct blob_att
                 loads[i++] = blobmsg_get_u32(cur);
         }
         syslog(LOG_DEBUG, "Loads: %d, number of processors: %ld", loads[0], number_of_processors);
-        telemetry->cpu_usage = (loads[0] / 65536.0) * 100; // Number from docs: https://openwrt.org/docs/guide-developer/ubus/system
+        double cpu_usage = (loads[0] / 65536.0) * 100; // Number from docs: https://openwrt.org/docs/guide-developer/ubus/system
+        snprintf(buffer, sizeof(buffer), "%.2f", cpu_usage);
+        cJSON_AddStringToObject(telemetry, "cpu_usage", buffer);
         blobmsg_parse(memory_policy, __MAX_MEMORY, memory, blobmsg_data(system_status[MEMORY_DATA]), blobmsg_len(system_status[MEMORY_DATA]));
-        telemetry->total_memory = blobmsg_get_u64(memory[TOTAL_MEMORY]);
-        telemetry->free_memory = blobmsg_get_u64(memory[FREE_MEMORY]);
-
+        if (memory == NULL) {
+                syslog(LOG_ERR, "Failed to read memory");
+                return EXIT_FAILURE;
+        }
+        snprintf(buffer, sizeof(buffer), "%ld", blobmsg_get_u64(memory[TOTAL_MEMORY]));
+        cJSON_AddStringToObject(telemetry, "total_memory", buffer);
+        snprintf(buffer, sizeof(buffer), "%ld", blobmsg_get_u64(memory[FREE_MEMORY]));
+        cJSON_AddStringToObject(telemetry, "free_memory", buffer);
 }
 
-int get_telemetry(struct ubus_context *ubus_ctx, struct blob_buf *buf)
+int get_telemetry(struct ubus_context *ubus_ctx, struct cJSON **telemetry)
 {
-        if (buf == NULL) {
-                syslog(LOG_ERR, "get_telemetry got NULL buffer reference");
+        syslog(LOG_DEBUG, "Inside get_telemetry");
+        if (telemetry == NULL) {
+                syslog(LOG_ERR, "get_telemetry got NULL telemetry reference");
+                return EXIT_FAILURE;
         }
-        struct Telemetry telemetry = { 0 };
+        *telemetry = cJSON_CreateObject();
+        if (*telemetry == NULL) {
+                syslog(LOG_ERR, "Failed to allocate cJSON object");
+                return EXIT_FAILURE;
+        }
         uint32_t id;
         if (ubus_lookup_id(ubus_ctx, "system", &id) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to lookup ubus id for 'system'");
                 return EXIT_FAILURE;
         }
-        if (ubus_invoke(ubus_ctx, id, "info", NULL, system_status_cb, &telemetry, 3000) != EXIT_SUCCESS) {
+        if (ubus_invoke(ubus_ctx, id, "info", NULL, system_status_cb, *telemetry, 3000) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to read system status from ubus");
                 return EXIT_FAILURE;
         }
-        struct blob_buf b = { 0 };
-        blob_buf_init(&b, 0);
-        void *table_cookie = blobmsg_open_table(&b, "telemetry");
-        char text_buffer[32];
-        snprintf(text_buffer, sizeof(text_buffer), "%d", telemetry.free_memory);
-        blobmsg_add_string(&b, "free_memory", text_buffer);
-        snprintf(text_buffer, sizeof(text_buffer), "%d", telemetry.total_memory);
-        blobmsg_add_string(&b, "total_memory", text_buffer);
-        snprintf(text_buffer, sizeof(text_buffer), "%d", telemetry.uptime);
-        blobmsg_add_string(&b, "uptime", text_buffer);
-        snprintf(text_buffer, sizeof(text_buffer), "%.2f", telemetry.cpu_usage);
-        blobmsg_add_string(&b, "cpu_usage", text_buffer);
-        blobmsg_close_table(&b, table_cookie);
-        memcpy(buf, &b, sizeof(*buf));
         return EXIT_SUCCESS;
 }
 
@@ -100,11 +103,18 @@ int send_telemetry(struct ubus_context *ubus_ctx, tuya_mqtt_context_t *client)
         if (client == NULL) {
                 syslog(LOG_ERR, "send_telemetry got NULL tuya client reference");
         }
-        struct blob_buf buf;
-        if (get_telemetry(ubus_ctx, &buf) != EXIT_SUCCESS) {
+        struct cJSON *telemetry;
+        if (get_telemetry(ubus_ctx, &telemetry) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to get telemetry");
                 return EXIT_FAILURE;
         }
-        tuyalink_thing_property_report(client, NULL, blobmsg_format_json(buf.head, 1));
-        return EXIT_SUCCESS;
+        struct cJSON *msg = cJSON_CreateObject();
+        if (msg != NULL) {
+                cJSON_AddItemToObject(msg, "telemetry", telemetry);
+                tuyalink_thing_property_report(client, NULL, cJSON_PrintUnformatted(msg));
+                cJSON_Delete(msg);
+                return EXIT_SUCCESS;
+        }
+        cJSON_Delete(telemetry);
+        return EXIT_FAILURE;
 }

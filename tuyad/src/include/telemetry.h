@@ -7,13 +7,6 @@
 
 #define __LOAD_MAX 3
 
-struct Telemetry {
-        int free_memory;
-        int total_memory;
-        double cpu_usage;
-        int uptime;
-};
-
 enum {
         FREE_MEMORY,
         TOTAL_MEMORY,
@@ -28,7 +21,7 @@ enum {
 };
 
 
-int get_telemetry(struct ubus_context *ubus_ctx, struct blob_buf *buf);
+int get_telemetry(struct ubus_context *ubus_ctx, struct cJSON **telemetry);
 int send_telemetry(struct ubus_context *ubus_ctx, tuya_mqtt_context_t *client);
 
 

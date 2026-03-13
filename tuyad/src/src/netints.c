@@ -4,6 +4,7 @@
 #include <libubus.h>
 #include <netints.h>
 #include <tuyalink_core.h>
+#include <cJSON.h>
 
 static const struct blobmsg_policy netint_status_policy[__MAX_NETINT_STATUS] = {
         [IPV4_ADDRESS] = {.name = "ipv4-address", .type = BLOBMSG_TYPE_ARRAY},
@@ -29,84 +30,107 @@ void netint_status_cb(struct ubus_request *req, int type, struct blob_attr *msg)
         (void)type;
         if (req == NULL) {
                 syslog(LOG_ERR, "netint_status_cb got NULL request reference");
+                return;
         }
         if (msg == NULL) {
                 syslog(LOG_ERR, "netint_status_cb got NULL message reference");
+                return;
         }
-        struct NetInt *net_int = (struct NetInt *)req->priv;
+        struct cJSON *netint = (struct cJSON *)req->priv;
         struct blob_attr *netint_status[__MAX_NETINT_STATUS];
         struct blob_attr *ifa[__MAX_IFA];
         blobmsg_parse(netint_status_policy, __MAX_NETINT_STATUS, netint_status, blob_data(msg), blob_len(msg));
-        if (!netint_status[NETINT_DEV]) {
+        if (netint_status[NETINT_DEV] == NULL) {
                 syslog(LOG_ERR, "No device name received on netint_status_cb");
                 return;
         }
-        if (!netint_status[IPV4_ADDRESS]) {
+        if (netint_status[IPV4_ADDRESS] == NULL) {
                 syslog(LOG_ERR, "No address data received on netint_status_cb");
                 return;
         }
-        strncpy(net_int->name, blobmsg_get_string(netint_status[NETINT_DEV]), NETINT_NAME_LIMIT);
+        cJSON_AddStringToObject(netint, "name", blobmsg_get_string(netint_status[NETINT_DEV]));
 
         size_t rem;
         struct blob_attr *cur;
-        int i = 0;
+        struct cJSON *addresses = cJSON_CreateArray();
+        if (addresses == NULL) {
+                syslog(LOG_ERR, "Failed to allocate memory for IP addresses");
+                return EXIT_FAILURE;
+        }
+        struct cJSON *address = NULL;
         blobmsg_for_each_attr(cur, netint_status[IPV4_ADDRESS], rem)
         {
-
-                if ((blobmsg_parse(ifa_policy, __MAX_IFA, ifa, blobmsg_data(cur), blobmsg_data_len(cur))) != EXIT_SUCCESS) {
-                        syslog(LOG_ERR, "Failed to parse interface address entry (%d) on ", i);
-                        continue;
-                }
-                strncpy(net_int->addresses[i].ip, blobmsg_get_string(ifa[IFA_ADDR]), IP_ADDR_LIMIT);
-                net_int->addresses[i].mask = blobmsg_get_u32(ifa[IFA_MASK]);
-                net_int->address_count = ++i;
-                if (i >= ADDR_LIMIT) {
-                        syslog(LOG_NOTICE, "Interface %s got more than %d addresses, some will be ignored", net_int->name, ADDR_LIMIT);
+                address = cJSON_CreateObject();
+                if (address == NULL) {
+                        syslog(LOG_ERR, "Failed to allocate memory for IP address");
                         break;
                 }
+                if ((blobmsg_parse(ifa_policy, __MAX_IFA, ifa, blobmsg_data(cur), blobmsg_data_len(cur))) != EXIT_SUCCESS) {
+                        syslog(LOG_ERR, "Failed to parse interface address entry");
+                        continue;
+                }
+                cJSON_AddStringToObject(address, "ip", blobmsg_get_string(ifa[IFA_ADDR]));
+                cJSON_AddNumberToObject(address, "mask", blobmsg_get_u32(ifa[IFA_MASK]));
+                cJSON_AddItemToArray(addresses, address);
         }
+        cJSON_AddItemToObject(netint, "addresses", addresses);
 }
+
 
 void netdev_status_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 {
-        struct NetInt *net_int = (struct NetInt *)req->priv;
+        (void)type;
+        if (req == NULL) {
+                syslog(LOG_ERR, "netint_status_cb got NULL request reference");
+                return;
+        }
+        if (msg == NULL) {
+                syslog(LOG_ERR, "netint_status_cb got NULL message reference");
+                return;
+        }
+        struct cJSON *netint = (struct cJSON *)req->priv;
+        char *name = cJSON_GetStringValue(cJSON_GetObjectItemCaseSensitive(netint, "name"));
+        if (name == NULL) {
+                return;
+        }
         struct blob_attr *tb[__MAX_NETDEV];
         struct blob_attr *stats[__MAX_NETDEV_STATUS];
         struct blob_attr *statistics[__MAX_DEV_STATISTICS];
         struct blobmsg_policy device_policy[__MAX_NETDEV] = {
-                [NETDEV_NAME] = {.name = net_int->name, .type = BLOBMSG_TYPE_TABLE}
+                [NETDEV_NAME] = {.name = name, .type = BLOBMSG_TYPE_TABLE}
         };
         blobmsg_parse(device_policy, __MAX_NETDEV, tb, blob_data(msg), blob_len(msg));
         blobmsg_parse(netdev_stats_policy, __MAX_NETDEV_STATUS, stats, blobmsg_data(tb[NETDEV_NAME]), blobmsg_len(tb[NETDEV_NAME]));
         blobmsg_parse(dev_statistics_policy, __MAX_DEV_STATISTICS, statistics, blobmsg_data(stats[STATISTICS]), blobmsg_len(stats[STATISTICS]));
-        net_int->received_data = blobmsg_get_u64(statistics[RX_BYTES]);
-        net_int->transmited_data = blobmsg_get_u64(statistics[TX_BYTES]);
+        char buffer[32];
+        snprintf(buffer, sizeof(buffer), "%lu", blobmsg_get_u64(statistics[RX_BYTES]));
+        cJSON_AddStringToObject(netint, "received_bytes", buffer);
+        snprintf(buffer, sizeof(buffer), "%lu", blobmsg_get_u64(statistics[TX_BYTES]));
+        cJSON_AddStringToObject(netint, "transmited_data", buffer);
 }
 
-
-int get_netint(struct ubus_context *ubus_ctx, struct blob_buf *buf, char *interface, int len)
+int get_netint(struct ubus_context *ubus_ctx, struct cJSON *netint, char *interface, int len)
 {
         if (ubus_ctx == NULL) {
                 syslog(LOG_ERR, "get_netint got NULL ubus context reference");
                 return EXIT_FAILURE;
         }
-        if (buf == NULL) {
-                syslog(LOG_ERR, "get_netint got NULL buffer reference");
+        if (netint == NULL) {
+                syslog(LOG_ERR, "get_netint got NULL cjson reference");
                 return EXIT_FAILURE;
         }
-        if (interface == NULL) {
+        if (interface == NULL || len < 1) {
                 syslog(LOG_ERR, "get_netint got no interface name");
                 return EXIT_FAILURE;
         }
         uint32_t id;
-        struct NetInt netint = { 0 };
         char path[32];
         snprintf(path, sizeof(path), "network.interface.%.*s", len, interface);
         if (ubus_lookup_id(ubus_ctx, path, &id) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to lookup ubus id for '%s'", path);
                 return EXIT_FAILURE;
         }
-        if (ubus_invoke(ubus_ctx, id, "status", NULL, netint_status_cb, &netint, 3000) != EXIT_SUCCESS) {
+        if (ubus_invoke(ubus_ctx, id, "status", NULL, netint_status_cb, netint, 3000) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to read '%s' status from ubus", path);
                 return EXIT_FAILURE;
         }
@@ -114,47 +138,30 @@ int get_netint(struct ubus_context *ubus_ctx, struct blob_buf *buf, char *interf
                 syslog(LOG_ERR, "Failed to lookup ubus id for 'network.device'");
                 return EXIT_FAILURE;
         }
-        if (ubus_invoke(ubus_ctx, id, "status", NULL, netdev_status_cb, &netint, 3000) != EXIT_SUCCESS) {
+        if (ubus_invoke(ubus_ctx, id, "status", NULL, netdev_status_cb, netint, 3000) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to read device status from ubus");
                 return EXIT_FAILURE;
         }
-        struct blob_buf b = { 0 };
-        blob_buf_init(&b, 0);
-        blobmsg_add_string(&b, "name", netint.name);
-        blobmsg_add_u32(&b, "transmited_data", netint.transmited_data);
-        blobmsg_add_u32(&b, "received_data", netint.received_data);
-
-        void *table_cookie = NULL;
-        for (int i = 0; i < netint.address_count; i++) {
-                table_cookie = blobmsg_open_table(&b, NULL);
-                blobmsg_add_string(&b, "ip", netint.addresses[i].ip);
-                blobmsg_add_u32(&b, "mask", netint.addresses[i].mask);
-                blobmsg_close_table(&b, table_cookie);
-        }
-        memcpy(buf, &b, sizeof(*buf));
         return EXIT_SUCCESS;
 }
 
-int get_netints(struct ubus_context *ubus_ctx, struct blob_buf *buf)
+int get_netints(struct ubus_context *ubus_ctx, struct cJSON *netints)
 {
         if (ubus_ctx == NULL) {
                 syslog(LOG_ERR, "get_netints got NULL ubus context reference");
                 return EXIT_FAILURE;
         }
-        if (buf == NULL) {
-                syslog(LOG_ERR, "get_netints got NULL buffer reference");
+        if (netints == NULL) {
+                syslog(LOG_ERR, "get_netints got NULL array reference");
                 return EXIT_FAILURE;
         }
-        struct blob_buf b = { 0 };
-        blob_buf_init(&b, 0);
-        struct blob_buf netint = { 0 };
-        void *array_cookie = blobmsg_open_array(&b, "network_interfaces");
-        get_netint(ubus_ctx, &netint, "lan", sizeof("lan"));
-        blobmsg_add_string(&b, NULL, blobmsg_format_json(netint.head, 1));
-        get_netint(ubus_ctx, &netint, "wan", sizeof("wan"));
-        blobmsg_add_string(&b, NULL, blobmsg_format_json(netint.head, 1));
-        blobmsg_close_array(&b, array_cookie);
-        memcpy(buf, &b, sizeof(*buf));
+        struct cJSON *netint = cJSON_CreateObject();
+        get_netint(ubus_ctx, netint, "lan", sizeof("lan"));
+        cJSON_AddItemToArray(netints, cJSON_CreateString(cJSON_PrintUnformatted(netint)));
+
+        netint = cJSON_CreateObject();
+        get_netint(ubus_ctx, netint, "wan", sizeof("wan"));
+        cJSON_AddItemToArray(netints, cJSON_CreateString(cJSON_PrintUnformatted(netint)));
         return EXIT_SUCCESS;
 }
 
@@ -168,11 +175,22 @@ int send_netints(struct ubus_context *ubus_ctx, tuya_mqtt_context_t *client)
                 syslog(LOG_ERR, "send_netints got NULL client reference");
                 return EXIT_FAILURE;
         }
-        struct blob_buf buf;
-        if (get_netints(ubus_ctx, &buf) != EXIT_SUCCESS) {
+        struct cJSON *netints = cJSON_CreateArray();
+        if (netints == NULL) {
+                syslog(LOG_ERR, "send_netints failed to allocate netints");
+                return EXIT_FAILURE;
+        }
+        if (get_netints(ubus_ctx, netints) != EXIT_SUCCESS) {
                 syslog(LOG_ERR, "Failed to get network interfaces on send_netints");
                 return EXIT_FAILURE;
         }
-        tuyalink_thing_property_report(client, NULL, blobmsg_format_json(buf.head, 1));
+        struct cJSON *msg = cJSON_CreateObject();
+        if (msg == NULL) {
+                syslog(LOG_ERR, "Failed to allocate message on send_netints");
+                return EXIT_FAILURE;
+        }
+        cJSON_AddItemToObject(msg, "network_interfaces", netints);
+        tuyalink_thing_property_report(client, NULL, cJSON_PrintUnformatted(msg));
+        cJSON_Delete(msg);
         return EXIT_SUCCESS;
 }
