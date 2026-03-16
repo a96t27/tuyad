@@ -19,7 +19,6 @@ static const struct blobmsg_policy system_status_policy[__MAX_SYSTEM_STATUS] = {
 
 static void system_status_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 {
-        syslog(LOG_DEBUG, "Inside system_status_cb");
         struct cJSON *telemetry = (struct cJSON *)req->priv;
         int loads[__LOAD_MAX] = { 0 };
         struct blob_attr *system_status[__MAX_SYSTEM_STATUS];
@@ -73,7 +72,6 @@ static void system_status_cb(struct ubus_request *req, int type, struct blob_att
 
 int get_telemetry(struct ubus_context *ubus_ctx, struct cJSON **telemetry)
 {
-        syslog(LOG_DEBUG, "Inside get_telemetry");
         if (telemetry == NULL) {
                 syslog(LOG_ERR, "get_telemetry got NULL telemetry reference");
                 return EXIT_FAILURE;
@@ -111,7 +109,9 @@ int send_telemetry(struct ubus_context *ubus_ctx, tuya_mqtt_context_t *client)
         struct cJSON *msg = cJSON_CreateObject();
         if (msg != NULL) {
                 cJSON_AddItemToObject(msg, "telemetry", telemetry);
-                tuyalink_thing_property_report(client, NULL, cJSON_PrintUnformatted(msg));
+                char *msg_str = cJSON_PrintUnformatted(msg);
+                tuyalink_thing_property_report(client, NULL, msg_str);
+                free(msg_str);
                 cJSON_Delete(msg);
                 return EXIT_SUCCESS;
         }

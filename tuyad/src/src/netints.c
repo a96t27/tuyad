@@ -157,11 +157,17 @@ int get_netints(struct ubus_context *ubus_ctx, struct cJSON *netints)
         }
         struct cJSON *netint = cJSON_CreateObject();
         get_netint(ubus_ctx, netint, "lan", sizeof("lan"));
-        cJSON_AddItemToArray(netints, cJSON_CreateString(cJSON_PrintUnformatted(netint)));
+        char *netint_str = cJSON_PrintUnformatted(netint);
+        cJSON_AddItemToArray(netints, cJSON_CreateString(netint_str));
+        free(netint_str);
+        cJSON_Delete(netint);
 
         netint = cJSON_CreateObject();
         get_netint(ubus_ctx, netint, "wan", sizeof("wan"));
-        cJSON_AddItemToArray(netints, cJSON_CreateString(cJSON_PrintUnformatted(netint)));
+        netint_str = cJSON_PrintUnformatted(netint);
+        cJSON_AddItemToArray(netints, cJSON_CreateString(netint_str));
+        free(netint_str);
+        cJSON_Delete(netint);
         return EXIT_SUCCESS;
 }
 
@@ -190,7 +196,9 @@ int send_netints(struct ubus_context *ubus_ctx, tuya_mqtt_context_t *client)
                 return EXIT_FAILURE;
         }
         cJSON_AddItemToObject(msg, "network_interfaces", netints);
-        tuyalink_thing_property_report(client, NULL, cJSON_PrintUnformatted(msg));
+        char *msg_str = cJSON_PrintUnformatted(msg);
+        tuyalink_thing_property_report(client, NULL, msg_str);
+        free(msg_str);
         cJSON_Delete(msg);
         return EXIT_SUCCESS;
 }

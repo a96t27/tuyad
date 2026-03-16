@@ -6,7 +6,6 @@ PKG_VERSION:=1.0.0
 PKG_SOURCE_PROTO:=git
 PKG_SOURCE_URL := https://github.com/tuya/tuya-iot-core-sdk.git
 PKG_SOURCE_VERSION:=0208badefb2003d30e70b5b875395e3187c850d9
-
 INC_DIRS := output/tuya_linksdk_c/include/ utils/ #libraries/coreJSON/source/include  include #libraries/coreHTTP/source/include libraries/coreMQTT/source/include libraries/mbedtls/include
 
 include $(INCLUDE_DIR)/package.mk

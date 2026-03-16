@@ -20,6 +20,8 @@
 #include <libubus.h>
 #include <telemetry.h>
 #include <netints.h>
+#include <uci.h>
+#include <tuyad_config.h>
 
 
 #define ARG_SIZE 50
@@ -40,7 +42,9 @@ struct arguments {
 };
 
 static char doc[] = "Tuyad - a daemon that communicates with the Tuya cloud";
+
 static char args_doc[] = "";
+
 static struct argp_option options[] = {
         {"daemon", 'd', 0, 0, "Run as daemon", 0},
         {"product-id", 'p', "PRODUCT_ID", 0, "Pass the product id.", 0},
@@ -48,6 +52,7 @@ static struct argp_option options[] = {
         {"secret", 's', "DEVICE_SECRET", 0, "Pass the device secret.", 0},
         {0}
 };
+
 static struct argp argp = { options, parse_opt, args_doc, doc, NULL, NULL, NULL };
 
 
@@ -68,6 +73,8 @@ int main(int argc, char **argv)
         log_set_quiet(1);
 
         openlog("tuyad", LOG_CONS | LOG_PID | LOG_NDELAY | LOG_PERROR, LOG_USER);
+
+
         struct arguments arguments = {
                 .daemon = 0,
                 .deviceId = "",
@@ -151,7 +158,6 @@ void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx)
                         syslog(LOG_INFO, "Trying to send telemetry from tuyad");
                         send_telemetry(ubus_ctx, client);
                         send_netints(ubus_ctx, client);
-
                         last_sent = cur_time;
                 }
         }
