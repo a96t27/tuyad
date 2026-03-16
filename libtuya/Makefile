@@ -29,8 +29,8 @@ endef
 define Build/InstallDev
 	$(INSTALL_DIR) $(1)/usr/lib/ $(1)/usr/include/
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/$(CMAKE_BINARY_SUBDIR)/lib/lib{link_core,middleware_implementation,platform_port,utils_modules}.so  $(1)/usr/lib/
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/output/tuya_linksdk_c/include/{cipher_wrapper,http_client_interface,mqtt_client_interface,network_interface,storage_interface,system_interface,tuya_config_defaults,tuya_endpoint,tuyalink_core}.h $(1)/usr/include/
-	$(INSTALL_DATA) $(PKG_BUILD_DIR)/utils/{base64,cJSON,log,MultiTimer,tuya_cloud_types,tuya_error_code,tuya_log}.h $(1)/usr/include/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/output/tuya_linksdk_c/include/*.h $(1)/usr/include/
+	$(INSTALL_DATA) $(PKG_BUILD_DIR)/utils/*.h $(1)/usr/include/
 endef
 
 define Build/Install

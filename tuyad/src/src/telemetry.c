@@ -17,6 +17,16 @@ static const struct blobmsg_policy system_status_policy[__MAX_SYSTEM_STATUS] = {
         [UPTIME_DATA] = {.name = "uptime", .type = BLOBMSG_TYPE_INT32},
 };
 
+double get_cpu_usage(int load)
+{
+        long number_of_processors = sysconf(_SC_NPROCESSORS_ONLN);
+        if (number_of_processors < 1) {
+                syslog(LOG_ERR, "Failed to get number of processors");
+                return -1;
+        }
+        return (load / 65536.0) * 100; // Number from docs: https://openwrt.org/docs/guide-developer/ubus/system
+}
+
 static void system_status_cb(struct ubus_request *req, int type, struct blob_attr *msg)
 {
         struct cJSON *telemetry = (struct cJSON *)req->priv;
@@ -37,13 +47,7 @@ static void system_status_cb(struct ubus_request *req, int type, struct blob_att
         char buffer[32];
         snprintf(buffer, sizeof(buffer), "%d", blobmsg_get_u32(system_status[UPTIME_DATA]));
         cJSON_AddStringToObject(telemetry, "uptime", buffer);
-        long number_of_processors = sysconf(_SC_NPROCESSORS_ONLN);
-        if (number_of_processors < 1) {
-                syslog(LOG_ERR, "Failed to get number of processors");
-                return;
-        }
         int len = blobmsg_check_array(system_status[LOAD_DATA], BLOBMSG_TYPE_INT32);
-        syslog(LOG_DEBUG, "Got load array with len: %d", len);
         if (len < 3) {
                 syslog(LOG_ERR, "Failed to get load data");
                 return;
@@ -55,8 +59,7 @@ static void system_status_cb(struct ubus_request *req, int type, struct blob_att
         {
                 loads[i++] = blobmsg_get_u32(cur);
         }
-        syslog(LOG_DEBUG, "Loads: %d, number of processors: %ld", loads[0], number_of_processors);
-        double cpu_usage = (loads[0] / 65536.0) * 100; // Number from docs: https://openwrt.org/docs/guide-developer/ubus/system
+        double cpu_usage = get_cpu_usage(loads[0]);
         snprintf(buffer, sizeof(buffer), "%.2f", cpu_usage);
         cJSON_AddStringToObject(telemetry, "cpu_usage", buffer);
         blobmsg_parse(memory_policy, __MAX_MEMORY, memory, blobmsg_data(system_status[MEMORY_DATA]), blobmsg_len(system_status[MEMORY_DATA]));

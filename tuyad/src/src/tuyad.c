@@ -21,7 +21,6 @@
 #include <telemetry.h>
 #include <netints.h>
 #include <uci.h>
-#include <tuyad_config.h>
 
 
 #define ARG_SIZE 50
