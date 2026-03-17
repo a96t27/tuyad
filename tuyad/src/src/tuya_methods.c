@@ -17,18 +17,6 @@
 
 #include <tuya_cacert.h>
 
-void on_connected(tuya_mqtt_context_t *context, void *user_data)
-{
-        (void)user_data;
-        (void)context;
-}
-
-void on_disconnect(tuya_mqtt_context_t *context, void *user_data)
-{
-        (void)user_data;
-        (void)context;
-}
-
 int on_save_msg(cJSON *input_params)
 {
         if (input_params == NULL) {
@@ -108,8 +96,8 @@ int init_connection(tuya_mqtt_context_t *client, char *device_id, char *device_s
                 .device_secret = device_secret,
                 .keepalive = 100,
                 .timeout_ms = 2000,
-                .on_connected = on_connected,
-                .on_disconnect = on_disconnect,
+                .on_connected = NULL,
+                .on_disconnect = NULL,
                 .on_messages = on_messages
         };
         return tuya_mqtt_init(client, &config);

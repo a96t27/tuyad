@@ -157,6 +157,7 @@ void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx)
                         syslog(LOG_INFO, "Trying to send telemetry from tuyad");
                         send_telemetry(ubus_ctx, client);
                         send_netints(ubus_ctx, client);
+                        syslog(LOG_INFO, "Sent telemetry from tuyad");
                         last_sent = cur_time;
                 }
         }
