@@ -8,10 +8,10 @@ start_service() {
         local device_id
         local device_secret
         config_load 'tuyad'
-        config_get enabled tuyad_service 'enable' '0'
-        config_get product_id tuyad_service 'product_id' ''
-        config_get device_id tuyad_service 'device_id' ''
-        config_get device_secret tuyad_service 'device_secret' '' 
+        config_get enabled tuyad_pr 'enable' '0'
+        config_get product_id tuyad_pr 'product_id' ''
+        config_get device_id tuyad_pr 'device_id' ''
+        config_get device_secret tuyad_pr 'device_secret' '' 
 
         if [ "$enabled" -eq 1 ]; then
                 procd_open_instance
