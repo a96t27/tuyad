@@ -1,7 +1,7 @@
 local ConfigService = require("api/ConfigService")
 
 local tuyaService = ConfigService:new({
-        -- delete = false,      
+        delete = false,
 })
 
 local configTuyad = tuyaService:section(
