@@ -20,6 +20,7 @@ define Package/espd/install
 	$(INSTALL_DIR) $(1)/usr/bin
 	$(INSTALL_DIR) $(1)/etc/init.d
 	$(INSTALL_BIN) $(PKG_BUILD_DIR)/bin/espd $(1)/usr/bin
+	$(INSTALL_BIN) ./files/espd.init $(1)/etc/init.d/espd
 endef
 
 $(eval $(call BuildPackage,espd))
