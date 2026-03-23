@@ -170,7 +170,8 @@ static int espd_devices(struct ubus_context *ctx, struct ubus_object *obj, struc
                 success = 0;
                 goto err_no_port_list;
         }
-        void *arr_cookie = blobmsg_open_array(&buf, "data");
+        void *data_cookie = blobmsg_open_table(&buf, "data");
+        void *arr_cookie = blobmsg_open_array(&buf, "devices");
         int i;
         void *table_cookie = NULL;
         char *port_name = "";
@@ -191,11 +192,12 @@ static int espd_devices(struct ubus_context *ctx, struct ubus_object *obj, struc
                 blobmsg_close_table(&buf, table_cookie);
         }
         blobmsg_close_array(&buf, arr_cookie);
+        blobmsg_close_table(&buf, data_cookie);
         sp_free_port_list(port_list);
 err_no_port_list:
         blobmsg_add_u8(&buf, "success", success);
         if (success) {
-                blobmsg_add_string(&buf, "msg", "Successfuly got device list");
+                blobmsg_add_string(&buf, "msg", "Successfully got device list");
         } else {
                 blobmsg_add_string(&buf, "msg", "Failed to get device list");
         }
