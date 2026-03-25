@@ -1,3 +1,5 @@
+#include <tuya_cacert.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/types.h>
@@ -14,8 +16,8 @@
 #include <tuyalink_core.h>
 #include <syslog.h>
 #include <string.h>
-
-#include <tuya_cacert.h>
+#include <espd_invokes.h>
+#include <tuyad_context.h>
 
 int on_save_msg(cJSON *input_params)
 {
@@ -36,14 +38,40 @@ int on_save_msg(cJSON *input_params)
         return EXIT_SUCCESS;
 }
 
-int execute_action(char *action_code, cJSON *input_params)
+int on_get_devices(struct tuyad_context *ctx, struct cJSON **output_params)
+{
+        int ret = EXIT_SUCCESS;
+        struct cJSON *response = NULL;
+        espd_invoke_devices(ctx->ubus_ctx, &response);
+        if (response == NULL) {
+                ret = EXIT_FAILURE;
+                goto err_no_response;
+        }
+
+        char *msg_str = cJSON_Print(response);
+        tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
+
+        free(msg_str);
+
+        cJSON_Delete(response);
+err_no_response:
+        return ret;
+}
+
+int execute_action(struct tuyad_context *ctx, char *action_code, struct cJSON *input_params)
 {
         if (action_code == NULL) {
                 return EXIT_FAILURE;
         }
         int res = EXIT_FAILURE;
+        struct cJSON *output_params = NULL;
         if (strcmp(action_code, "save_msg") == 0) {
                 res = on_save_msg(input_params);
+        } else if (strcmp(action_code, "espd_get_devices") == 0) {
+                res = on_get_devices(ctx, &output_params);
+        }
+        if (output_params != NULL) {
+                cJSON_Delete(output_params);
         }
         return res;
 }
@@ -52,7 +80,6 @@ int execute_action(char *action_code, cJSON *input_params)
 void on_messages(tuya_mqtt_context_t *context, void *user_data, const tuyalink_message_t *msg)
 {
         (void)context;
-        (void)user_data;
         struct cJSON *json = NULL;
         switch (msg->type) {
         case THING_TYPE_ACTION_EXECUTE:
@@ -70,8 +97,8 @@ void on_messages(tuya_mqtt_context_t *context, void *user_data, const tuyalink_m
                         break;
                 }
                 struct cJSON *input_params = cJSON_GetObjectItemCaseSensitive(json, "inputParams");
-                if (execute_action(actionCode, input_params) == EXIT_SUCCESS) {
-                        syslog(LOG_INFO, "Succesfuly executed '%s' action", actionCode);
+                if (execute_action(user_data, actionCode, input_params) == EXIT_SUCCESS) {
+                        syslog(LOG_INFO, "Successfully executed '%s' action", actionCode);
                 } else {
                         syslog(LOG_ERR, "Failed to execute '%s' action", actionCode);
                 }

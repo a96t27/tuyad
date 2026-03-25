@@ -18,9 +18,8 @@
 #include <tuya_methods.h>
 #include <libubox/blobmsg_json.h>
 #include <libubus.h>
-#include <telemetry.h>
-#include <netints.h>
 #include <uci.h>
+#include <tuyad_context.h>
 
 
 #define ARG_SIZE 50
@@ -105,12 +104,20 @@ int main(int argc, char **argv)
 
         }
 
+
         tuya_mqtt_context_t client_instance;
+
+        struct tuyad_context tuyad_ctx = {
+                .ubus_ctx = ubus_ctx,
+                .tuya_ctx = &client_instance,
+        };
+
         int ret = 0;
         if ((ret = init_connection(&client_instance, arguments.deviceId, arguments.deviceSecret)) != OPRT_OK) {
                 syslog(LOG_CRIT, "Failed to initiate the connection with tuya cloud");
                 goto err_no_init;
         }
+        client_instance.user_data = &tuyad_ctx;
         syslog(LOG_INFO, "Initiated the connection with tuya cloud");
 
         if ((ret = tuya_mqtt_connect(&client_instance)) != OPRT_OK) {
@@ -154,10 +161,7 @@ void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx)
                 time(&cur_time);
                 tuya_mqtt_loop(client);
                 if (cur_time - last_sent > TELEMETRY_SEND_RATE) {
-                        syslog(LOG_INFO, "Trying to send telemetry from tuyad");
-                        send_telemetry(ubus_ctx, client);
-                        send_netints(ubus_ctx, client);
-                        syslog(LOG_INFO, "Sent telemetry from tuyad");
+                        syslog(LOG_INFO, "Nothing sent");
                         last_sent = cur_time;
                 }
         }
@@ -206,6 +210,6 @@ static error_t parse_opt(int key, char *arg, struct argp_state *state)
 
 void sig_handler(int sigint)
 {
-        syslog(LOG_DEBUG, "Catched signal %d", sigint);
+        syslog(LOG_DEBUG, "Caught signal %d", sigint);
         running = 0;
 }
