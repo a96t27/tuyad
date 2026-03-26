@@ -22,22 +22,18 @@
 
 int on_get_devices(struct tuyad_context *ctx)
 {
-        int ret = EXIT_SUCCESS;
         struct cJSON *response = NULL;
         espd_invoke_devices(ctx->ubus_ctx, &response);
         if (response == NULL) {
-                ret = EXIT_FAILURE;
-                goto err_no_response;
+                return EXIT_FAILURE;
         }
-
         char *msg_str = cJSON_Print(response);
         tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
 
         free(msg_str);
 
         cJSON_Delete(response);
-err_no_response:
-        return ret;
+        return EXIT_SUCCESS;
 }
 
 
