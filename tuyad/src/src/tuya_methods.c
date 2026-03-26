@@ -19,26 +19,8 @@
 #include <espd_invokes.h>
 #include <tuyad_context.h>
 
-int on_save_msg(cJSON *input_params)
-{
-        if (input_params == NULL) {
-                return EXIT_FAILURE;
-        }
-        cJSON *txtJSON = cJSON_GetObjectItemCaseSensitive(input_params, "txt");
-        if (txtJSON == NULL) {
-                return EXIT_FAILURE;
-        }
-        char *txt = cJSON_GetStringValue(txtJSON);
-        if (txt == NULL) {
-                return EXIT_FAILURE;
-        }
-        FILE *file = fopen("/tmp/tuya_action.log", "a");
-        fprintf(file, "%s\n", txt);
-        fclose(file);
-        return EXIT_SUCCESS;
-}
 
-int on_get_devices(struct tuyad_context *ctx, struct cJSON **output_params)
+int on_get_devices(struct tuyad_context *ctx)
 {
         int ret = EXIT_SUCCESS;
         struct cJSON *response = NULL;
@@ -58,20 +40,52 @@ err_no_response:
         return ret;
 }
 
+
+int on_switch_state(struct tuyad_context *ctx, struct cJSON *input_params)
+{
+        struct cJSON *response = NULL;
+        espd_invoke_switch(ctx->ubus_ctx, input_params, &response);
+        if (response == NULL) {
+                return EXIT_FAILURE;
+        }
+
+        char *msg_str = cJSON_Print(response);
+        tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
+
+        free(msg_str);
+
+        cJSON_Delete(response);
+        return EXIT_SUCCESS;
+}
+
+
+int on_get_sensor(struct tuyad_context *ctx, struct cJSON *input_params)
+{
+        struct cJSON *response = NULL;
+        espd_invoke_get(ctx->ubus_ctx, input_params, &response);
+        if (response == NULL) {
+                return EXIT_FAILURE;
+        }
+        char *msg_str = cJSON_Print(response);
+        tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
+
+        free(msg_str);
+        cJSON_Delete(response);
+        return EXIT_SUCCESS;
+}
+
 int execute_action(struct tuyad_context *ctx, char *action_code, struct cJSON *input_params)
 {
         if (action_code == NULL) {
                 return EXIT_FAILURE;
         }
         int res = EXIT_FAILURE;
-        struct cJSON *output_params = NULL;
-        if (strcmp(action_code, "save_msg") == 0) {
-                res = on_save_msg(input_params);
-        } else if (strcmp(action_code, "espd_get_devices") == 0) {
-                res = on_get_devices(ctx, &output_params);
-        }
-        if (output_params != NULL) {
-                cJSON_Delete(output_params);
+        if (strcmp(action_code, "espd_get_devices") == 0) {
+                res = on_get_devices(ctx);
+        } else if (strcmp(action_code, "espd_switch_state") == 0) {
+                res = on_switch_state(ctx, input_params);
+        } else if (strcmp(action_code, "espd_get_sensor") == 0) {
+                res = on_get_sensor(ctx, input_params);
         }
         return res;
 }

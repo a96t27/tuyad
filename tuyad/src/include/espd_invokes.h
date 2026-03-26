@@ -13,17 +13,24 @@ enum {
 
 enum {
         DEVICES,
-        __MAX_DATA_DEVICES
+        __MAX_DATA_DEVICES,
 };
 
 enum {
         DEVICE_PORT,
         VENDOR_ID,
         PRODUCT_ID,
-        __MAX_DEVICE
+        __MAX_DEVICE,
+};
+
+enum {
+        HUMIDITY,
+        TEMPERATURE,
+        __MAX_DATA_GET,
 };
 
 int espd_invoke_devices(struct ubus_context *ubus_ctx, struct cJSON **response);
-
+int espd_invoke_switch(struct ubus_context *ubus_ctx, struct cJSON *input_params, struct cJSON **response);
+int espd_invoke_get(struct ubus_context *ubus_ctx, struct cJSON *input_params, struct cJSON **response);
 
 #endif

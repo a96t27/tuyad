@@ -29,7 +29,6 @@ static int running = 1;
 
 void sig_handler(int sigint);
 static error_t parse_opt(int key, char *arg, struct argp_state *state);
-void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx);
 int is_empty(int size, char *str);
 
 struct arguments {
@@ -126,7 +125,10 @@ int main(int argc, char **argv)
         }
         syslog(LOG_INFO, "Connected with tuya cloud");
 
-        main_loop(&client_instance, ubus_ctx);
+
+        while (running) {
+                tuya_mqtt_loop(&client_instance);
+        }
 
         tuya_mqtt_disconnect(&client_instance);
         syslog(LOG_DEBUG, "Tuyad disconnected");
@@ -142,6 +144,7 @@ err_no_ubus:
         return ret;
 }
 
+
 int is_empty(int size, char *str)
 {
         for (int i = 0; i < size && str[i] != '\0'; i++) {
@@ -152,20 +155,6 @@ int is_empty(int size, char *str)
         return 1;
 }
 
-void main_loop(tuya_mqtt_context_t *client, struct ubus_context *ubus_ctx)
-{
-        long last_sent = 0;
-        time_t cur_time;
-
-        while (running) {
-                time(&cur_time);
-                tuya_mqtt_loop(client);
-                if (cur_time - last_sent > TELEMETRY_SEND_RATE) {
-                        syslog(LOG_INFO, "Nothing sent");
-                        last_sent = cur_time;
-                }
-        }
-}
 
 static error_t parse_opt(int key, char *arg, struct argp_state *state)
 {
