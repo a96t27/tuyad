@@ -24,7 +24,12 @@
 int on_get_devices(struct tuyad_context *ctx)
 {
         struct cJSON *response = NULL;
-        espd_invoke_devices(ctx->ubus_ctx, &response);
+        int ret = EXIT_SUCCESS;
+        if (espd_invoke_devices(ctx->ubus_ctx, &response) != EXIT_SUCCESS) {
+                tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'Failed to get devices}");
+                ret = EXIT_FAILURE;
+                goto err;
+        }
         if (response == NULL) {
                 tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'got no response from espd'}");
                 return EXIT_FAILURE;
@@ -33,16 +38,22 @@ int on_get_devices(struct tuyad_context *ctx)
         tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
 
         free(msg_str);
-
-        cJSON_Delete(response);
-        return EXIT_SUCCESS;
+err:
+        if (response != NULL)
+                cJSON_Delete(response);
+        return ret;
 }
 
 
 int on_switch_state(struct tuyad_context *ctx, struct cJSON *input_params)
 {
         struct cJSON *response = NULL;
-        espd_invoke_switch(ctx->ubus_ctx, input_params, &response);
+        int ret = EXIT_SUCCESS;
+        if (espd_invoke_switch(ctx->ubus_ctx, input_params, &response) != EXIT_SUCCESS) {
+                tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'Failed to switch}");
+                ret = EXIT_FAILURE;
+                goto err;
+        }
         if (response == NULL) {
                 tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'got no response from espd'}");
                 return EXIT_FAILURE;
@@ -52,16 +63,22 @@ int on_switch_state(struct tuyad_context *ctx, struct cJSON *input_params)
         tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
 
         free(msg_str);
-
-        cJSON_Delete(response);
-        return EXIT_SUCCESS;
+err:
+        if (response != NULL)
+                cJSON_Delete(response);
+        return ret;
 }
 
 
 int on_get_sensor(struct tuyad_context *ctx, struct cJSON *input_params)
 {
         struct cJSON *response = NULL;
-        espd_invoke_get(ctx->ubus_ctx, input_params, &response);
+        int ret = EXIT_SUCCESS;
+        if (espd_invoke_get(ctx->ubus_ctx, input_params, &response) != EXIT_SUCCESS) {
+                tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'Failed to get sensor data}");
+                ret = EXIT_FAILURE;
+                goto err;
+        }
         if (response == NULL) {
                 tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'got no response from espd'}");
                 return EXIT_FAILURE;
@@ -70,8 +87,10 @@ int on_get_sensor(struct tuyad_context *ctx, struct cJSON *input_params)
         tuyalink_thing_property_report(ctx->tuya_ctx, NULL, msg_str);
 
         free(msg_str);
-        cJSON_Delete(response);
-        return EXIT_SUCCESS;
+err:
+        if (response != NULL)
+                cJSON_Delete(response);
+        return ret;
 }
 
 int execute_action(struct tuyad_context *ctx, char *action_code, struct cJSON *input_params)

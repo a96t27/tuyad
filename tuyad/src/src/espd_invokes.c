@@ -199,13 +199,20 @@ void espd_get_cb(struct ubus_request *req, int type, struct blob_attr *msg)
         struct blob_attr *data[__MAX_DATA_GET];
 
         blobmsg_parse(data_get_policy, __MAX_DATA_GET, data, blobmsg_data(tb[RESPONSE_DATA]), blobmsg_len(tb[RESPONSE_DATA]));
-
+        if (data == NULL) {
+                return;
+        }
         struct cJSON *sensor_data_json = cJSON_CreateObject();
         char buf[7] = { 0 };
-        snprintf(buf, sizeof(buf), "%.2f", blobmsg_get_double(data[TEMPERATURE]));
-        cJSON_AddStringToObject(sensor_data_json, "temperature", buf);
-        snprintf(buf, sizeof(buf), "%.2f", blobmsg_get_double(data[HUMIDITY]));
-        cJSON_AddStringToObject(sensor_data_json, "humidity", buf);
+        if (data[TEMPERATURE] != NULL) {
+                snprintf(buf, sizeof(buf), "%.2f", blobmsg_get_double(data[TEMPERATURE]));
+                cJSON_AddStringToObject(sensor_data_json, "temperature", buf);
+
+        }
+        if (data[HUMIDITY] != NULL) {
+                snprintf(buf, sizeof(buf), "%.2f", blobmsg_get_double(data[HUMIDITY]));
+                cJSON_AddStringToObject(sensor_data_json, "humidity", buf);
+        }
         cJSON_AddItemToObject(*response, "espd_dht11_data", sensor_data_json);
 
         return UBUS_STATUS_OK;
