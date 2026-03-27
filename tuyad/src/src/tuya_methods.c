@@ -20,11 +20,13 @@
 #include <tuyad_context.h>
 
 
+
 int on_get_devices(struct tuyad_context *ctx)
 {
         struct cJSON *response = NULL;
         espd_invoke_devices(ctx->ubus_ctx, &response);
         if (response == NULL) {
+                tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'got no response from espd'}");
                 return EXIT_FAILURE;
         }
         char *msg_str = cJSON_Print(response);
@@ -42,6 +44,7 @@ int on_switch_state(struct tuyad_context *ctx, struct cJSON *input_params)
         struct cJSON *response = NULL;
         espd_invoke_switch(ctx->ubus_ctx, input_params, &response);
         if (response == NULL) {
+                tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'got no response from espd'}");
                 return EXIT_FAILURE;
         }
 
@@ -60,6 +63,7 @@ int on_get_sensor(struct tuyad_context *ctx, struct cJSON *input_params)
         struct cJSON *response = NULL;
         espd_invoke_get(ctx->ubus_ctx, input_params, &response);
         if (response == NULL) {
+                tuyalink_thing_property_report(ctx->tuya_ctx, NULL, "{'success': false, 'msg': 'got no response from espd'}");
                 return EXIT_FAILURE;
         }
         char *msg_str = cJSON_Print(response);
