@@ -13,8 +13,8 @@ include $(INCLUDE_DIR)/cmake.mk
 
 
 define Package/libtuya
-	CATEGORY:=Tuya
-	TITLE:=libtuya
+	CATEGORY:=Libraries
+	TITLE:=Tuya IoT Core SDK shared libraries
 endef
 
 define Build/Prepare
@@ -23,7 +23,7 @@ define Build/Prepare
 endef
 
 define Package/libtuya/description
-	Tuya IoT Core SDK for Embedded C. With patches to output shared libraries. 
+	Tuya IoT Core SDK for Embedded C. With patches to output shared libraries.
 endef
 
 define Build/InstallDev

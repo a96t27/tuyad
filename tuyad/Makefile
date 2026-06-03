@@ -7,13 +7,13 @@ PKG_VERSION:=1.0.0
 include $(INCLUDE_DIR)/package.mk
 
 define Package/tuyad
-	CATEGORY:=Tuya
-	TITLE:=tuyad
+	CATEGORY:=Network
+	TITLE:=Tuya cloud communication daemon
 	DEPENDS := cJSON libtuya libubus libubox libblobmsg-json 
 endef
 
 define Package/tuyad/description
-	Daemon that communicates with tuya cloud
+	Daemon that communicates with tuya cloud.
 endef
 
 define Package/tuyad/install

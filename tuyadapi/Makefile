@@ -7,13 +7,13 @@ PKG_VERSION:=1.0.0
 include $(INCLUDE_DIR)/package.mk
 
 define Package/tuyadapi
-	CATEGORY:=Libraries
-	TITLE:=tuyadapi
+	CATEGORY:=Utilities
+	TITLE:=VUCI integration for tuyad
 	DEPENDS := tuyad 
 endef
 
 define Package/tuyadapi/description
-	Api to configure tuyad
+	VUCI integration for tuyad.
 endef
 
 define Build/Compile
